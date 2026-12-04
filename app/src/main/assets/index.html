@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Strumline"><meta name="apple-mobile-web-app-status-bar-style" content="default"><meta name="theme-color" content="#edf1ef" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0c1513" media="(prefers-color-scheme: dark)"><style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);box-sizing:border-box}body{margin:0}[hidden]{display:none!important}</style></head><body>
 <title>Strumline Tab Player</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
@@ -142,7 +142,7 @@ textarea{border:1px solid var(--line);background:var(--surface);border-radius:10
     <div><div class="eyebrow">Ukulele chords &amp; tabs</div><h1>Strumline</h1></div>
     <div class="tuning">Tuning <b>G C E A</b></div>
   </div>
-  <p class="hint">Search opens Strumline's browser: pick any chord site, open a song and tap Add to Strumline. The sheet then scrolls by itself while you play. Transpose it, resize it, and see the ukulele shape for every chord.</p>
+  <p class="hint" id="libHint">Search opens Strumline's browser: pick any chord site, open a song and tap Add to Strumline. The sheet then scrolls by itself while you play. Transpose it, resize it, and see the ukulele shape for every chord.</p>
   <form class="linkrow" id="findForm" role="search">
     <input type="search" id="findIn" placeholder="Song name, e.g. Riptide" aria-label="Search for a song or artist" autocomplete="off" enterkeyhint="search">
     <button class="btn primary" id="findBtn" type="submit">Find</button>
@@ -657,22 +657,40 @@ $("fsUp").onclick=()=>{const y=scrollFrac();fs=Math.min(30,fs+1);persist();rende
 $("dgBtn").onclick=()=>{showDg=!showDg;persist();render();};
 $("plBack").onclick=()=>{renderLib();show("vLib")};
 $("plEdit").onclick=()=>{if(song)openEditor(song.id)};
-// ---------- finding songs: Strumline's built-in browser (Android app) ----------
+// ---------- finding songs: Strumline's built-in browser (Android app), or the Strumline server (web app) ----------
 // You browse any chord site yourself. The app's "Add to Strumline" button reads the song on the page
 // you're looking at and hands it back here through window.__importSheet.
 const hasBrowser=()=>!!(window.StrumlineNative&&window.StrumlineNative.openBrowser);
 function openBrowser(url){if(!hasBrowser())return false;window.StrumlineNative.openBrowser(url);return true;}
+// The web app (strumline server) reads song links itself through /api/extract.
+const hasServer=()=>/^https?:$/.test(location.protocol)&&location.hostname!=="appassets.androidplatform.net";
+if(!hasBrowser()&&hasServer()){
+  $("libHint").textContent="Search finds songs on the web. Open one, copy its address, come back and paste it under “Have a link”. The sheet then scrolls by itself while you play. Transpose it, resize it, and see the ukulele shape for every chord.";
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("/sw.js").catch(()=>{});
+}
+async function importViaServer(url){
+  const st=$("linkStatus");document.querySelector("details.more").open=true;st.className="status";st.textContent="Reading the song…";$("linkBtn").disabled=true;
+  try{
+    const r=await fetch("/api/extract?url="+encodeURIComponent(url));const got=await r.json().catch(()=>({}));
+    if(!r.ok||!got.text)throw new Error(got.error||"Couldn't read that page.");
+    st.textContent="";$("linkIn").value="";window.__importSheet(got);
+  }catch(e){st.className="status err";st.textContent=(e&&e.message)||"Couldn't read that page.";}
+  finally{$("linkBtn").disabled=false;}
+}
 function findSongs(q){
   const st=$("findStatus");q=q.trim();if(!q)return;st.textContent="";
   if(/^https?:\/\//.test(q)){importLink(q);return;}
   const url="https://www.google.com/search?q="+encodeURIComponent(q+" ukulele chords");
   if(openBrowser(url))return;
+  if(hasServer()){st.className="status";st.innerHTML=`<a href="${url}" target="_blank" rel="noopener">Search the web for “${esc(q)} ukulele chords”</a>. Open a song, copy its address, then come back and paste it under “Have a link” below.`;
+    document.querySelector("details.more").open=true;return;}
   st.className="status";st.innerHTML=`Searching inside Strumline works in the Android app. Here, <a href="${url}" target="_blank" rel="noopener">search the web for “${esc(q)} ukulele chords”</a>, copy the chords from a song page, then use Paste chords.`;
 }
 function importLink(url){
   const st=$("linkStatus");url=(url||"").trim();const m=url.match(/https?:\/\/\S+/);st.textContent="";
   if(!m){st.className="status err";st.textContent="That doesn't look like a web address. It should start with https://";return;}
   if(openBrowser(m[0])){$("linkIn").value="";return;}
+  if(hasServer()){importViaServer(m[0]);return;}
   st.className="status err";st.textContent="Opening links works in the Strumline Android app. Here, open the page, copy the chords and use Paste chords.";
 }
 window.__importSheet=function(got){

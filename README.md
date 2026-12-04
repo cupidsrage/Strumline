@@ -1,4 +1,4 @@
-# Strumline — ukulele chord sheets for Android
+# Strumline — ukulele chord sheets for Android and iPhone
 
 Reads chord sheets the way Ultimate Guitar does: chords above the lyrics, scrolling by itself while you play.
 
@@ -27,9 +27,21 @@ phone plugged in (USB debugging on), or Build → Build APK(s).
 **Option C, command line** (Android SDK installed, `ANDROID_HOME` set):
 `./gradlew assembleDebug` → `app/build/outputs/apk/debug/app-debug.apk`
 
+## Web app (iPhone)
+
+The same player runs as a web app at https://strumline.phantasiareimagined.com. On iPhone, open it in
+Safari, tap Share → **Add to Home Screen**, and it opens full screen like an app. Songs are saved on the phone.
+Instead of the Android built-in browser, search opens the web in a new tab: copy a song's address, come
+back and paste it under "Have a link"; the server reads the chords from that page.
+
+It's built from the `Dockerfile` at the top of the repo (`web/server.js` plus the same `index.html`).
+To host it on Coolify: New Resource → Public Repository → this repo, branch `main`, Build Pack
+**Dockerfile**, port **3000**, domain `https://strumline.phantasiareimagined.com`. Point the domain's DNS
+(an A record) at the Coolify server. Run it locally with `cp app/src/main/assets/index.html web/public/ && node web/server.js`.
+
 ## Changing the app
 
-The whole app is one file: `app/src/main/assets/index.html`. Edit it and rebuild.
+The whole app is one file: `app/src/main/assets/index.html`. Edit it and rebuild; the web app picks it up on its next deploy.
 
 ## Updates
 
